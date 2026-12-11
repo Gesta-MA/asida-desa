@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Admin — ASIDA Bekasi</title>
+  <style>
+    :root {
+      --primary: #0f3d3e;
+      --accent: #1b6b6d;
+      --bg: #f4f7f8;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --danger: #dc2626;
+      --success: #16a34a;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    header {
+      background: var(--primary); color: #fff; padding: 16px 24px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    header h1 { margin: 0; font-size: 1.2rem; }
+    .container { max-width: 1150px; margin: 24px auto; padding: 0 16px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 20px; margin-bottom: 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .login-box { max-width: 400px; margin: 80px auto; }
+    .form-group { margin-bottom: 14px; }
+    label { display: block; font-size: 0.88rem; font-weight: 600; margin-bottom: 6px; }
+    input, textarea, select {
+      width: 100%; padding: 10px; border: 1px solid var(--border);
+      border-radius: 6px; font-size: 0.92rem;
+    }
+    textarea { min-height: 75px; resize: vertical; }
+    button {
+      background: var(--accent); color: #fff; border: none;
+      padding: 10px 16px; border-radius: 6px; cursor: pointer; font-weight: 600;
+    }
+    button:hover { opacity: 0.92; }
+    button.btn-secondary { background: #64748b; }
+    button.btn-danger { background: var(--danger); padding: 6px 10px; font-size: 0.82rem; }
+    button.btn-edit { background: #0284c7; padding: 6px 10px; font-size: 0.82rem; margin-right: 4px; }
+    .tabs { display: flex; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
+    .tab-btn { background: #e2e8f0; color: var(--text); }
+    .tab-btn.active { background: var(--primary); color: #fff; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { background: #f8fafc; font-weight: 700; }
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 99px;
+      font-size: 0.76rem; font-weight: 600;
+    }
+    .badge-verified { background: #dcfce7; color: #166534; }
+    .badge-demo { background: #fef3c7; color: #92400e; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 768px) { .grid-2 { grid-template-columns: 1fr; } }
+    .hidden { display: none !important; }
+    .alert { padding: 10px 14px; border-radius: 6px; margin-bottom: 14px; font-size: 0.9rem; }
+    .alert-err { background: #fee2e2; color: #991b1b; }
+    .alert-ok { background: #dcfce7; color: #166534; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>ASIDA — Panel Petugas & Admin Wilayah Bekasi</h1>
+    <small style="opacity:0.85;">Sinkronisasi Langsung Basis Pengetahuan Layanan & Pengajuan Warga</small>
+  </div>
+  <div id="headerActions" class="hidden">
+    <a href="/" style="color:#fff; margin-right:14px; text-decoration:none; font-size:0.9rem;">← Halaman Chat</a>
+    <button class="btn-secondary" onclick="logoutAdmin()">Keluar</button>
+  </div>
+</header>
+
+<div class="container">
+  <!-- FORM LOGIN ADMIN -->
+  <div id="loginSection" class="card login-box">
+    <h2 style="margin-top:0;">Login Petugas Desa</h2>
+    <div id="loginAlert" class="alert alert-err hidden"></div>
+    <form id="loginForm">
+      <div class="form-group">
+        <label>Username Admin</label>
+        <input type="text" id="username" required placeholder="Masukkan username admin" />
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="password" required placeholder="Masukkan password" />
+      </div>
+      <button type="submit" style="width:100%;">Masuk Dashboard</button>
+    </form>
+  </div>
+
+  <!-- DASHBOARD UTAMA -->
+  <div id="dashboardSection" class="hidden">
+    <div id="globalAlert" class="alert hidden"></div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('servicesTab', this)">Daftar Layanan (<span id="countServices">0</span>)</button>
+      <button class="tab-btn" onclick="switchTab('applicationsTab', this)">Draf Pengajuan (<span id="countApps">0</span>)</button>
+      <button class="tab-btn" onclick="switchTab('logsTab', this)">Log Aktivitas</button>
+      <button class="btn-secondary" style="margin-left:auto;" onclick="refreshAllData()">↻ Muat Ulang Data</button>
+    </div>
+
+    <!-- TAB 1: MANAJEMEN LAYANAN -->
+    <div id="servicesTab">
+      <div class="card">
+        <h3 id="formServiceTitle" style="margin-top:0;">Tambah / Perbarui Layanan Desa</h3>
+        <form id="serviceForm">
+          <input type="hidden" id="editServiceId" value="" />
+          <div class="grid-2">
+            <div class="form-group">
+              <label>Nama Layanan *</label>
+              <input type="text" id="svcName" required placeholder="Contoh: Surat Keterangan Domisili (SKD)" />
+            </div>
+            <div class="form-group">
+              <label>Kategori</label>
+              <input type="text" id="svcCategory" value="Surat keterangan" placeholder="Surat keterangan / Administrasi" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Deskripsi Singkat *</label>
+            <textarea id="svcDesc" required placeholder="Jelaskan kegunaan layanan ini bagi warga Bekasi..."></textarea>
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label>Persyaratan Berkas</label>
+              <textarea id="svcReq" placeholder="1. Fotokopi KTP-el; 2. Fotokopi KK; 3. Pengantar RT/RW..."></textarea>
+            </div>
+            <div class="form-group">
+              <label>Alur / Langkah Pelayanan</label>
+              <textarea id="svcSteps" placeholder="1. Minta pengantar RT/RW; 2. Verifikasi di loket desa..."></textarea>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label>Sumber Referensi</label>
+              <input type="text" id="svcSource" value="Standar Pelayanan Administrasi Desa/Kelurahan Wilayah Bekasi" />
+            </div>
+            <div class="form-group">
+              <label>Status Verifikasi Data</label>
+              <select id="svcIsDemo">
+                <option value="false">Terverifikasi (Resmi)</option>
+                <option value="true">Simulasi / Panduan Awal</option>
+              </select>
+            </div>
+          </div>
+          <button type="submit" id="btnSaveService">Simpan Layanan ke Database</button>
+          <button type="button" id="btnCancelEdit" class="btn-secondary hidden" onclick="resetServiceForm()">Batal Edit</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">Basis Pengetahuan Layanan Aktif (Tersambung ke Chatbot ASIDA)</h3>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Nama Layanan</th>
+                <th>Kategori</th>
+                <th>Persyaratan & Langkah</th>
+                <th>Status</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="servicesTableBody">
+              <tr><td colspan="6">Memuat data layanan...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: DRAF PENGAJUAN WARGA -->
+    <div id="applicationsTab" class="hidden">
+      <div class="card">
+        <h3 style="margin-top:0;">Daftar Draf Pengajuan Awal Warga</h3>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Pemohon</th>
+                <th>Kontak</th>
+                <th>Layanan</th>
+                <th>Keterangan</th>
+                <th>Status Pemeriksaan</th>
+              </tr>
+            </thead>
+            <tbody id="appsTableBody">
+              <tr><td colspan="6">Memuat data pengajuan...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: LOG AKTIVITAS -->
+    <div id="logsTab" class="hidden">
+      <div class="card">
+        <h3 style="margin-top:0;">Riwayat Aktivitas Sistem & Chat (100 Terakhir)</h3>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Waktu</th>
+                <th>Aktor</th>
+                <th>Intent</th>
+                <th>Aktivitas</th>
+              </tr>
+            </thead>
+            <tbody id="logsTableBody">
+              <tr><td colspan="4">Memuat log aktivitas...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/static/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+import csv
+import httpx
+from pathlib import Path
+
+# Kode Kemendagri Kabupaten Bekasi = 32.16
+KAB_BEKASI_CODE = "32.16"
+BASE_API = "https://wilayah.id/api"
+OUTPUT_FILE = Path(__file__).resolve().parent.parent / "data" / "daftar_desa_kab_bekasi.csv"
+
+
+def fetch_desa_bekasi():
+    OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
+    semua_desa = []
+
+    with httpx.Client(timeout=15.0) as client:
+        # 1. Ambil daftar kecamatan di Kabupaten Bekasi
+        res_kec = client.get(f"{BASE_API}/districts/{KAB_BEKASI_CODE}.json")
+        res_kec.raise_for_status()
+        kecamatan_list = res_kec.json().get("data", [])
+        print(f"Ditemukan {len(kecamatan_list)} kecamatan di Kabupaten Bekasi.")
+
+        # 2. Loop setiap kecamatan untuk mengambil daftar desa/kelurahan
+        for kec in kecamatan_list:
+            kode_kec = kec["code"]
+            nama_kec = kec["name"]
+
+            res_desa = client.get(f"{BASE_API}/villages/{kode_kec}.json")
+            res_desa.raise_for_status()
+            desa_list = res_desa.json().get("data", [])
+
+            for desa in desa_list:
+                semua_desa.append({
+                    "kode_kabupaten": KAB_BEKASI_CODE,
+                    "kabupaten": "Kabupaten Bekasi",
+                    "kode_kecamatan": kode_kec,
+                    "kecamatan": nama_kec,
+                    "kode_desa": desa["code"],
+                    "nama_desa": desa["name"]
+                })
+
+    # 3. Simpan ke CSV
+    with open(OUTPUT_FILE, mode="w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(
+            f,
+            fieldnames=["kode_kabupaten", "kabupaten", "kode_kecamatan", "kecamatan", "kode_desa", "nama_desa"]
+        )
+        writer.writeheader()
+        writer.writerows(semua_desa)
+
+    print(f"[SUKSES] Total {len(semua_desa)} desa/kelurahan di Kabupaten Bekasi tersimpan di {OUTPUT_FILE}")
+
+
+if __name__ == "__main__":
+    fetch_desa_bekasi()
